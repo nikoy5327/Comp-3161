@@ -94,3 +94,86 @@ def get_members(course_id):
         (course_id,)
     )
     return jsonify(members)
+
+
+@courses_bp.get("/")
+@token_required
+def get_all_courses():
+    courses = query(
+        """
+        SELECT *
+        FROM Course
+        ORDER BY created_at DESC;
+        """
+    )
+
+    return jsonify(courses), 200
+
+
+@courses_bp.get("/student/<int:student_id>")
+@token_required
+def get_courses_for_student(student_id):
+    courses = query(
+        """
+        SELECT c.*
+        FROM Course c
+        JOIN Enrollment e
+        ON c.course_id = e.course_id
+        WHERE e.student_id = %s;
+        """,
+        (student_id,)
+    )
+
+    return jsonify(courses), 200
+
+
+@courses_bp.get("/lecturer/<int:lecturer_id>")
+@token_required
+def get_courses_for_lecturer(lecturer_id):
+    courses = query(
+        """
+        SELECT *
+        FROM Course
+        WHERE lecturer_id = %s;
+        """,
+        (lecturer_id,)
+    )
+
+    return jsonify(courses), 200
+
+
+@courses_bp.post("/<int:course_id>/register")
+@token_required
+@role_required("student")
+def register_for_course(course_id):
+
+    user_id = request.user["user_id"]
+
+    # Check if already enrolled
+    existing = query(
+        """
+        SELECT *
+        FROM Enrollment
+        WHERE student_id = %s
+        AND course_id = %s;
+        """,
+        (user_id, course_id),
+        one=True
+    )
+
+    if existing:
+        return jsonify({"message": "Already enrolled"}), 400
+
+
+    query(
+        """
+        INSERT INTO Enrollment(student_id, course_id)
+        VALUES (%s, %s);
+        """,
+        (user_id, course_id),
+        commit=True
+    )
+
+    return jsonify({"message": "Registered successfully"}), 201
+
+
