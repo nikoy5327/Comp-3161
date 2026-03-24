@@ -76,3 +76,36 @@ def assign_lecturer(course_id):
         (lid, course_id), commit=True
     )
     return jsonify({"message": "Lecturer assigned"})
+
+
+@courses_bp.get("/<int:course_id>/members")
+@token_required
+def get_course_members(course_id):
+
+    students = query(
+        """
+        SELECT u.user_id, u.first_name, u.last_name
+        FROM User u
+        JOIN Enrollment e
+        ON u.user_id = e.student_id
+        WHERE e.course_id = %s;
+        """,
+        (course_id,)
+    )
+
+    lecturer = query(
+        """
+        SELECT u.user_id, u.first_name, u.last_name
+        FROM User u
+        JOIN Course c
+        ON u.user_id = c.lecturer_id
+        WHERE c.course_id = %s;
+        """,
+        (course_id,),
+        one=True
+    )
+
+    return jsonify({
+        "lecturer": lecturer,
+        "students": students
+    }), 200
